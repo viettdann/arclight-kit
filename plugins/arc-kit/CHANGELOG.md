@@ -9,10 +9,20 @@ All notable changes to `arc-kit` are documented here. The format follows [Keep a
 - `supervise`: faster runs with the same routing; on two real runs the time went to reviewer spawns on the critical path, snapshot bookkeeping turns, and a verifier fix loop through workers.
   - Review is inline by default; `arc-kit:reviewer` is spawned only past about 400 changed lines or with three or more diffs waiting.
   - Small one-task groups merge into related groups instead of getting their own worker.
-  - The supervisor applies the verifier's fixes itself instead of dispatching workers and reviewers for them.
+  - Phase 5 calls `verifier supervised`: completeness only, no second review of diffs already reviewed per group, no own plan cross-check. The supervisor closes the gaps itself instead of dispatching workers.
   - A pre-report checklist covers verdicts logged and verifier fixes.
   - The skill is rewritten terse (20 KB to 16 KB).
-- `verifier`: reviewers launch as `general-purpose` agents, never `arc-kit:reviewer`.
+- `verifier`: one review agent instead of four, launched as `general-purpose`, never `arc-kit:reviewer`, so a run costs one spawn on the critical path (skill and checklists 45 KB to 15 KB).
+  - One `general-purpose` reviewer reads `review.md` (correctness, contract, tests, dead code, UI and React correctness when touched) plus the security checklist. A separate Security agent runs only when the diff touches auth, payments, secrets, webhooks, or a data-deleting migration, or exceeds about 400 changed lines.
+  - Shape keeps only dead code, reimplementation, and leftovers; the rewrite-from-contract `simplify` pass, its ranks, the optimize items, and the comments and docs items are gone (`comment-lint` and `test-guard` cover comments and junk tests).
+  - The Verify agent runs only for high security findings; the session checks every other finding's evidence itself and lists the ones it rejects under Disputed.
+  - Reviewers no longer call `ui-check`, `state-check`, or `api-contract`, run guards in a temp directory, or audit dependency versions; the summary suggests the domain skills instead.
+  - Phase 0 is read-only until the gaps are answered; the reviewer runs even on a one-line diff, never inline. Checks only read (no `lint:fix`, `--write`, or install); the formatter runs on the session's own edits only.
+  - "Cứ làm, đừng hỏi" asks nothing: extras are kept, ask-first fixes skipped and listed.
+  - `supervised` argument: Phase 0, then checks only if Phase 0 edited code; no review agents.
+  - A pre-summary checklist; the summary folds skipped, unconfirmed, and disputed findings into one section.
+  - `review-shape.md`, `review-logic.md`, `review-ui.md`, and `react-performance.md` are replaced by `review.md`.
+- `executor`: Phase 4 drops its own plan cross-check; `verifier`'s Phase 0 does it.
 - `snapshot.py`: `backup --new` claims a generator's output (a migration) with absence as its baseline. `dispatch` (backup and log), `review` (check and diff, run in the same Bash call as the verify commands), and `verdict` (log, and mark on `fix`) replace three to four calls per event with one.
 - `task-brief`: three restated sentences cut to fit the 20 KB skill budget (20063 to 19907 bytes); no behavior change.
 - `brainstorming`: design and plan go in one message with one approval, sectioned like the saved doc. Discovery reads inline and hands off to Explore only past several modules or ~15 files. The fresh-reader subagent is gone; the reply recommends `plan-auditor`. The design message shows the doc block exactly as saved, chat notes outside it; one Plan line per file; unchanged code appears only as a constraint an implementer would otherwise break; YAGNI names only features it deleted; a pre-send checklist removes stays-unchanged lines, greppable assumptions, check-less or split Plan lines, and rationale; "just do it" puts defaults in Decisions under the same single approval. The skill is rewritten terse; `examples/skip-design.md` and `examples/user-pivots.md` are folded into its Dialogue rules.

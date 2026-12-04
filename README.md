@@ -20,7 +20,7 @@ Claude Code marketplace with three plugins:
 | Non-trivial feature or design decision before any code | `arc-kit:brainstorming` |
 | A plan exists; stress-test it before executing | `arc-kit:plan-auditor` |
 | A plan exists (file or chat); implement it step by step with sub-agents and verification; `tdd` turns on test-first | `arc-kit:executor` |
-| A plan exists (file or chat) and cheaper models should build it under Opus review: Opus routes each task group to a Haiku, Sonnet, or Opus worker by difficulty, reviews every diff (inline unless it is large), escalates a group after two failed attempts at a tier, then runs the verifier and applies its fixes itself; `haiku`, `sonnet`, or `opus` sets the starting tier | `arc-kit:supervise` |
+| A plan exists (file or chat) and cheaper models should build it under Opus review: Opus routes each task group to a Haiku, Sonnet, or Opus worker by difficulty, reviews every diff (inline unless it is large), escalates a group after two failed attempts at a tier, then runs the verifier's completeness check and closes its gaps itself; `haiku`, `sonnet`, or `opus` sets the starting tier | `arc-kit:supervise` |
 | Something errors, crashes, returns the wrong result, or regressed: reproduce, narrow with ranked hypotheses, fix the cause, keep a regression test | `arc-kit:debug` |
 | Compare libraries, tools, or approaches, or check a current version, limit, price, CVE, or support date, with a source behind every figure | `arc-kit:research` |
 | Write or check prose people read (README, docs, design docs, release notes, messages): remove autopilot patterns, keep the writer's voice | `arc-kit:writing` |

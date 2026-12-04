@@ -44,7 +44,7 @@ Copy and track as you execute:
 - [ ] Phase 1: Blockers scanned
 - [ ] Phase 2: File edit sequence planned, parallel batches identified
 - [ ] Phase 3: All tasks implemented + validated
-- [ ] Phase 4: Build pass, tests pass, all plan items cross-checked
+- [ ] Phase 4: Build pass, tests pass, verifier run
 - [ ] Phase 5: Commit proposed, created after user approval
 ```
 
@@ -229,8 +229,7 @@ Final gate after all tasks executed:
 
 1. Build and test what the change can break: nothing for a change that can't alter behavior (docs, comments, Markdown, formatting only); otherwise the full build, plus the tests covering the touched files, or the full suite through `arc-kit:test-runner` when the change reaches shared code, a public contract, config, dependencies, or build files, or those tests can't be named. It must pass
 2. A failing test whose file and the code it runs the diff doesn't touch is reported as not from this change, with that evidence, and fixed only when the plan covers it
-3. Cross-check every plan item against actual changes
-4. Call the Skill tool with `arc-kit:verifier` for review
+3. Call the Skill tool with `arc-kit:verifier` with the plan file path; it cross-checks every plan item, then reviews
 
 **Report format** (omit a section with nothing in it, one line per item):
 

@@ -37,7 +37,7 @@ Wall time is the cost the user feels. Each spawn rereads the codebase from scrat
 - [ ] Phase 2: groups formed, tier per group
 - [ ] Phase 3: snapshot taken, packets dispatched
 - [ ] Phase 4: every group accepted or stopped
-- [ ] Phase 5: build and tests, plan cross-check, verifier, fixes applied
+- [ ] Phase 5: build and tests, verifier (completeness), gaps closed
 - [ ] Phase 6: commit proposed
 ```
 
@@ -150,7 +150,7 @@ Review every diff, small and Haiku ones included: the failures that matter pass 
 - Spawn `arc-kit:reviewer` (packet with backup path, owned files, report) only when a diff exceeds about 400 changed lines, or three or more `done` reports are waiting for review at the same moment. Spawn several in one message.
 - A worker disagreeing with a finding gets your ruling: drop the finding, or keep it and say why.
 - Record each verdict with `snapshot verdict <run> <group> <tier> <attempt> accept|fix|rewrite`. `fix` also marks the group, so the next review is a fix round. Log a `failed` report or a failing gate the same way (`failed`, `gate`); these don't mark, so the next review is full. `<attempt>` numbers the group's attempts across tiers (1, 2, 3, ...).
-- Fix round: `snapshot review <run> <group> --since-review`. Rule on each earlier finding; look for new problems only in the fix diff. Problems outside the fix go back to the same worker with the next message or to the verifier, never as a failed attempt. After an escalation or a rewrite, review the full diff again.
+- Fix round: `snapshot review <run> <group> --since-review`. Rule on each earlier finding; look for new problems only in the fix diff. Problems outside the fix go back to the same worker with the next message, never as a failed attempt. After an escalation or a rewrite, review the full diff again.
 - `accept` closes the group; keep its backup until Phase 5 ends. `fix` and `rewrite` are failed attempts.
 
 ### Continuing a worker
@@ -172,15 +172,14 @@ Once every group is accepted or stopped:
 
 1. Build and test what the change can break: nothing for docs, comments, or formatting only; otherwise the full build and type-check plus the tests covering touched files, or the full suite via `arc-kit:test-runner` when the change reaches shared code, a public contract, config, dependencies, or build files.
 2. A failing test whose file and the code it runs the final diff doesn't touch: report it as not from this run, with that evidence; fix it only when the plan covers it.
-3. Cross-check every plan task against the final diff; stopped groups' tasks are not done.
-4. Call the Skill tool with `arc-kit:verifier`; scope: the accepted groups' owned files; stopped groups' tasks marked not done.
-5. The verifier's fixes: you apply them yourself, inline, and its own checks cover them. Don't dispatch workers or reviewers for them; every diff here was already reviewed.
-6. Delete `<run>` when no group stopped; otherwise keep it and name it.
+3. Call the Skill tool with `arc-kit:verifier`, args `supervised` plus the plan file path when there is one; scope: the accepted groups' owned files; stopped groups' tasks marked not done. It checks completeness only: every diff was already reviewed.
+4. The verifier runs in this session and asks before completing gaps; the edits it makes are yours, inline, never a worker's.
+5. Delete `<run>` when no group stopped; otherwise keep it and name it.
 
 Before reporting, check:
 
 - Every group has a logged verdict or stop.
-- No verifier fix went through a worker.
+- No verifier gap went through a worker.
 
 ```
 ## Supervise Summary
