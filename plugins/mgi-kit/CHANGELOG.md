@@ -2,6 +2,12 @@
 
 All notable changes to `mgi-kit` are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.3] - 2026-12-04
+
+### Changed
+
+- `work-brief`: three restated sentences cut to fit the 20 KB skill budget (20055 to 19899 bytes); no behavior change.
+
 ## [0.9.2] - 2026-10-27
 
 ### Changed

@@ -14,6 +14,7 @@ All notable changes to `arc-kit` are documented here. The format follows [Keep a
   - The skill is rewritten terse (20 KB to 16 KB).
 - `verifier`: reviewers launch as `general-purpose` agents, never `arc-kit:reviewer`.
 - `snapshot.py`: `backup --new` claims a generator's output (a migration) with absence as its baseline. `dispatch` (backup and log), `review` (check and diff, run in the same Bash call as the verify commands), and `verdict` (log, and mark on `fix`) replace three to four calls per event with one.
+- `task-brief`: three restated sentences cut to fit the 20 KB skill budget (20063 to 19907 bytes); no behavior change.
 - `brainstorming`: design and plan go in one message with one approval, sectioned like the saved doc. Discovery reads inline and hands off to Explore only past several modules or ~15 files. The fresh-reader subagent is gone; the reply recommends `plan-auditor`. The design message shows the doc block exactly as saved, chat notes outside it; one Plan line per file; unchanged code appears only as a constraint an implementer would otherwise break; YAGNI names only features it deleted; a pre-send checklist removes stays-unchanged lines, greppable assumptions, check-less or split Plan lines, and rationale; "just do it" puts defaults in Decisions under the same single approval. The skill is rewritten terse; `examples/skip-design.md` and `examples/user-pivots.md` are folded into its Dialogue rules.
 
 ## [1.19.0] - 2026-11-12

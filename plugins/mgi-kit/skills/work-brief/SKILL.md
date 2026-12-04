@@ -14,7 +14,7 @@ Map the code one task will touch and hand over the best way to do the task that 
 - Restate the task as one sentence of what has to change and why: `Cut the order export endpoint's memory use on 100k rows; output file stays identical`.
 - Take the target from the request, then the repo: the endpoint, job, module, or package it names. Find entry points, callers, and config yourself; don't ask for paths that are in the repo.
 - The code keeps running where it runs today (App Service, Functions, container, job host) unless the task names a new host. A target name that hints at the current host (`X.Hono` next to an Azure Functions project) means the same host with the new framework: on Functions, the framework is served through the Functions HTTP trigger (an adapter), not a server listening on its own port. When the request truly leaves the host open, that is the first Decision, with the current host recommended, since moving hosts is infrastructure the task didn't ask for.
-- Don't stop to ask. The brief goes to an orchestrator (planner, auditor, decider, verifier) that settles open points; an unclear point is settled by the steps in section 4, which leave only a person's choices as **Decisions**, and the scan goes on.
+- Don't stop to ask. The brief goes to an orchestrator (planner, auditor, decider, verifier) that settles open points; settle an unclear point by the steps in section 4, which leave only a person's choices as **Decisions**, and keep scanning.
 
 ## 2. Draw the scope
 
@@ -86,7 +86,7 @@ Split a point whose parts carry different tags: the placeholder key is confirmed
 
 The reply is one ` ```markdown ` fenced block holding the whole brief from `## Task` through **Done when**, one `Not read:` line, and one `Report:` line; nothing outside the fence, not a status line, not advice, and no brief text rendered as plain chat. Inside it, no fenced code block and no blockquote: many renderers break a fence or quote nested in a fence, so commands, paths, settings, and quoted docs lines stay inline in single backticks or double quotes, and a multi-line snippet becomes a `path:line` citation. When the request asks for a file in any language (file, save, write to, `.md`, a path, "ghi file", "lưu", "xuất file"), write the brief to `docs/brief-YYYY-MM-DD-<slug>.md`, or to the path the user gave, without asking first; the file drops the outer fence, and the reply is only the file path, the `Not read:` line, and the `Report:` line. An existing file at that path gets a `-2` suffix rather than being overwritten.
 
-`Report: <model id>, effort <level> | <date time zone> | <repo> @ <short commit> (clean or dirty)`, from `date` and `git rev-parse --short HEAD` plus `git status --porcelain`. The model id and effort come from your own context; write `unknown` for either rather than guess. The orchestrator weighs the brief by who wrote it and checks the `path:line` citations against that commit. Write it in the user's language, filled from what you read; omit a section that has nothing. For a rewrite, **Scope** names the old code as the spec and **Not to port** lists what stays behind.
+`Report: <model id>, effort <level> | <date time zone> | <repo> @ <short commit> (clean or dirty)`, from `date` and `git rev-parse --short HEAD` plus `git status --porcelain`. The model id and effort come from your own context; write `unknown` for either rather than guess. The orchestrator weighs the brief by who wrote it and checks the `path:line` citations against that commit. Write it in the user's language, filled from what you read; omit a section that has nothing.
 
 ```markdown
 ## Task
@@ -122,7 +122,7 @@ Contracts and behavior that must not change, each with who depends on it (a cons
 Behavior the result is checked against (inputs and what to observe, not "class X added"), marked stated (the user's request says it) or inferred (everything else), the gain each fix is taken for, with its figure when one was measured (`export of 100k rows peaks under 300 MB`), and the commands that check it (build, tests, a sibling skill) for the executor to run.
 ```
 
-Write each Decision option's effect in full sentences: what changes, for which input, and who notices (`a 720p source's top rendition comes out 1280x720, so players that pick a stream by its RESOLUTION see two 720p streams`), never a label such as "wrong pick" or a bare symptom.
+Write each Decision option's effect in full sentences (`a 720p source's top rendition comes out 1280x720, so players that pick a stream by its RESOLUTION see two 720p streams`), never a label such as "wrong pick" or a bare symptom.
 
 Say each fact once: Points to watch cite Current state instead of restating it. Refer to another point by what it is (`the duplicate claim`), not by its number, so a sentence reads without jumping. The receiving agent has only the repo and this brief: name every file by its path, explain any project-specific term where it first appears, and don't point back to this conversation.
 
