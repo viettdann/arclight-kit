@@ -2,6 +2,12 @@
 
 All notable changes to `arc-kit` are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.20.0] - 2026-12-04
+
+### Changed
+
+- `brainstorming`: design and plan go in one message with one approval, sectioned like the saved doc. Discovery reads inline and hands off to Explore only past several modules or ~15 files. The fresh-reader subagent is gone; the reply recommends `plan-auditor`. The design message shows the doc block exactly as saved, chat notes outside it; one Plan line per file; unchanged code appears only as a constraint an implementer would otherwise break; YAGNI names only features it deleted; a pre-send checklist removes stays-unchanged lines, greppable assumptions, check-less or split Plan lines, and rationale; "just do it" puts defaults in Decisions under the same single approval. The skill is rewritten terse; `examples/skip-design.md` and `examples/user-pivots.md` are folded into its Dialogue rules.
+
 ## [1.19.0] - 2026-11-12
 
 ### Changed

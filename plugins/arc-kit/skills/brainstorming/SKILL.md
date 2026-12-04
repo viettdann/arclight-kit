@@ -3,132 +3,73 @@ name: brainstorming
 description: "Design before code: turns an idea into an approved design and implementation plan, asking in rounds only the judgment calls the codebase can't answer, then saves a dated design doc under docs/plans/. Use before building a non-trivial feature, component, or architectural change, or when the user describes a multi-step system to create ('I want to build', 'how should I design', 'brainstorm', 'tôi muốn làm', 'thiết kế', 'lên kế hoạch'). Not for a small self-contained change like one helper function."
 ---
 
-# Brainstorming Ideas Into Designs
+# Brainstorming
 
-## Overview
+Idea → questions → one design-and-plan message → approval → design doc in `docs/plans/`.
 
-Help turn ideas into fully formed designs and specs through natural collaborative dialogue.
+## Discovery
 
-Start from a high-level description of what the user wants to build and the current project context, then ask questions to refine the idea until Understanding is done, then present the design.
+- Read the codebase inline with Grep, Glob, and Read. Hand discovery to an Explore agent only when it spans several modules or more than ~15 files with no clear starting point.
+- Empty project or stated greenfield: skip discovery, say so.
+- Touching one member of a family (endpoint, worker, handler): list its siblings and which share the gap.
+- Grep `docs/plans/` for an overlapping design; if one exists, name it and ask whether to build on it.
+- Report findings as Verified (anchored: file + symbol or quoted identifier, never line numbers) and Assumed (with why it wasn't checked). A fact one grep or read settles gets checked now, not Assumed. A plan step may rest on an Assumed item only if the user confirms it or it goes in Assumptions.
 
-## The Process
+## Questions
 
-### Understanding the Idea
+- Before asking, resolve it yourself if the codebase or an external dependency answers it, and state it as a constraint. If every answer leads to the same build, don't ask; take the default and state it. Ask only preference, trade-off, scope, or judgment calls.
+- Check the premise once: right problem, cost of doing nothing, real pain or a proxy. Raise doubt in round one only if it exists.
+- New domain for the codebase (money, time zones, i18n, uploads, permissions, offline sync): add the decisions that domain usually gets wrong.
+- Ask in rounds with AskUserQuestion. Each round holds the frontier: open decisions whose prerequisites are settled. Up to 4 per call, those others depend on first.
+  - One question = one choice; alternatives for the same thing are options of one question.
+  - Each names the recommended option, why, and the default if nobody decides.
+  - A pending lookup blocks only the decisions that depend on it.
+- UI feature: settle user steps, inputs and validation, and each screen's loading, empty, failure, success states (`arc-design:ui-interaction` when installed).
+- Performance work: record the current measurement and a target number.
+- Several approaches fit: give 2-3 with trade-offs, recommendation first. One clearly fits: state it in one line.
+- Proper fix first. Take it unasked when small. When it costs far more than a workaround, show both: `Proper fix: X (effort). Workaround: Y (debt).`
+- Library choice, versions, support dates, prices: `arc-kit:research` when installed. API surface: installed package source and types, then official docs.
+- YAGNI: delete from the design any feature you added that wasn't asked for, isn't in the goals, and isn't a direct consequence of a required feature; name each in one chat line so the user can reinstate it. Nothing deleted, no line.
+- Done when the frontier is empty and every fact relied on is Verified or Assumed.
 
-- **Grasp the idea first.** Ask the user for a high-level description of what they want to build (1-2 sentences is enough to proceed)
-- **Targeted codebase discovery:** informed by the user's stated intent:
-  - If the project is empty or the user explicitly states it's a greenfield/new project, skip codebase discovery entirely and note this assumption
-  - Otherwise, search and read the local codebase
-  - When the change touches one member of a family (one endpoint, one worker, one handler), list its siblings and which of them share the gap
-  - Grep `docs/plans/` for designs that overlap the topic; when one does, name it and ask whether to build on it or start fresh
-  - Summarize findings before proceeding: enough for the user to check your reading of the codebase, and no more
-- **Self-verify before asking.** Before formulating any question for the user, apply this gate:
-  - **Answerable from the codebase?** (installed deps, patterns in use, available APIs) → Resolve it yourself and state it as a resolved constraint, not a question
-  - **Answerable from an external dependency?** (see Research) → Resolve it yourself the same way
-  - **A preference, trade-off, scope, or judgment call only the user can decide?** ("Approach A or B?", "Async or sync?", "Is this in scope?") → Ask the user
-  - **Would every answer lead to the same build?** → Don't ask; take the default and state it in the design
-- **Surface what nobody asked.** The frontier holds only decisions someone knew to make. When the feature enters a domain the codebase hasn't handled yet (money, time zones, i18n, file uploads, permissions, offline sync), list the domain's decisions that usually bite later, each glossed in a few words, and put the ones that apply on the frontier
-- **Check the premise.** Before choosing an approach, ask yourself: is this the right problem, what does doing nothing cost, and does the request fix the pain or a proxy for it. Raise a doubtful premise in the first round; when the premise is sound, don't invent doubt
-- **Ask in rounds, frontier first.** The frontier is every open decision whose prerequisites are already settled. Ask the frontier with the AskUserQuestion tool, for preference/judgment questions only:
-  - A decision that depends on another question still open goes in a later round, not this one; each round's answers unblock the next frontier
-  - One question holds one choice: alternative mechanisms for the same thing go together (e.g., storage options); a choice the user could accept while rejecting another is independent and goes in its own question of the same call (up to 4 per call; a larger frontier asks first the decisions most others depend on)
-  - Each question states your recommended option and why, and the default an engineer would ship if nobody decides
-  - Prefer multiple-choice options when possible; open-ended when the answer space is genuinely open
-  - A fact still being looked up (codebase search, research) blocks only the decisions that depend on it; ask the rest of the frontier meanwhile
-- Focus on: purpose, constraints, success criteria
-- For a feature with UI, settle the user's steps, the inputs and their validation, and each screen's loading, empty, failure, and success states; `arc-design:ui-interaction`, when installed, holds the rules for each state
-- For performance work, record the current measurement and a target number before designing; "faster" is not a success criterion
-- **Done when** the frontier is empty: the purpose and success criterion are stated, every judgment call is answered or defaulted (see Handling Disagreement), and every fact the design relies on is Verified or listed as Assumed. Then present the design.
+## Dialogue
 
-### Verification Discipline
+- User contradicts an earlier answer: name it, list the decisions it invalidates, ask which holds. After the answer, re-present the whole revised design and plan, not patches.
+- 3+ turns unclear or "you decide": take the safest default as a decision and move on; with none, narrow scope or defer.
+- "Just do it": skip the question rounds; put your defaults in Decisions and present the design and plan at once, one approval. Name hard-to-undo defaults (schema change, breaking API) above the doc block. If the user re-engages with details, return to normal flow.
+- User questions a claim: re-run discovery from scratch, lead with "The earlier claim was wrong" if it was, give the corrected anchor, list every decision that inherited it. See `examples/verify-callout.md`.
+- Earlier claims are drafts; re-verify before a later step relies on one.
 
-Codebase claims must be anchored to something the reader can locate. Name the file plus a stable handle inside it: a function, exported symbol, or short quoted identifier. Line numbers shift on every commit, so pick a handle that survives edits.
+## Design and plan
 
-- **Anchor every load-bearing claim.** Anything the design relies on, anything driving a yes/no decision, anything reused as a constraint later in the document. Illustrative anchor: `createLogger() in server/src/lib/logger.ts`, or `` `import { logger } from './lib/logger'` at top of server/src/main.ts ``. Passing context that does not bear weight can stay unanchored
-- **Split discovery output into Verified and Assumed.** Verified items carry an anchor. Assumed items carry the reason they were not checked (deferred for cost, outside current tooling, anything else). A design step may rely on an Assumed item only when the user confirms it or it is listed in the plan's assumptions to validate
-- **Treat earlier claims as drafts, not facts.** A claim made earlier in the same conversation is not ground truth. When a later step depends on it, re-verify before relying on it
-- **Retract before defending.** When the user asks to verify a claim, re-run discovery from scratch instead of restating the prior claim. If the original was wrong, name the error, state the corrected anchor, and list every design decision that inherited the error so they can be revisited together
+One message: the doc block exactly as it will be saved (format below), then one approval ask. Chat notes (questions asked, YAGNI deletions, deltas, trade-offs) go outside the block.
 
-See `examples/verify-callout.md` for the recovery flow when a claim turns out to be wrong.
+Before sending, reread the block and fix:
+1. A line saying something stays, is unchanged, or still works, where no Plan step would touch it: delete.
+2. An Assumption one grep or read settles: check it now, move it to Decisions or drop it.
+3. A Plan line without a check, or a file split over several lines: fix.
+4. Rationale beyond a few words an implementer needs: cut.
 
-### Handling Disagreement or Stalled Dialogue
+- Approval is an unambiguous yes in any language (`approved`, `go ahead`, `tiến hành`, `làm đi`). `looks good`, `ok`, or a reply ending in a question is not; ask once.
+- Changes at this stage: revise, show the delta, ask again.
+- Approval ends the skill: write the doc, reply with its path and "Optional: run `/arc-kit:plan-auditor docs/plans/<file>` to stress-test before execution.", stop. No code this turn, even on `làm đi`.
 
-- **User contradicts an earlier answer.** Name the contradiction explicitly, list which prior decisions it invalidates, ask which version is correct. Do not silently absorb the new answer. See `examples/user-pivots.md`
-- **User stays unclear across 3+ turns on the same decision, or keeps giving non-answers ("whatever", "you decide").** Pick the safest reasonable default, state it as a decision (not a question), and move on. If no safe default exists, narrow scope to what's already clear or defer the decision and proceed with the rest
-- **User wants to skip the design phase.** State your default assumptions in one message, let the user veto any item, then proceed to the plan. The approval gate still applies. See `examples/skip-design.md`
+## Design doc
 
-### Exploring Approaches
+Path: `${CLAUDE_PROJECT_DIR}/docs/plans/YYYY-MM-DD-<slug>-design.md`, date from `date +%F`, slug = topic lowercased, spaces/underscores → `-`, other chars stripped, max 60, matching `^[a-z0-9-]{1,60}$`, else `untitled`. Pass only the slug to Write, never into a shell command. Not in a writable project root: ask where to save.
 
-- When more than one approach fits, propose 2-3 with their trade-offs, leading with your recommendation and why. When one approach is clearly right, state it and the reason in one line; don't invent weaker options to compare against
-- **Proper fix first.** Never present only a workaround. Take the proper fix without asking when it is small or obvious. Ask only when it costs far more than the workaround (a large refactor, or changes outside the plan's files) or the trade-off is genuinely ambiguous, and then show both: `Proper fix: X (effort). Workaround: Y (debt it creates).`
+```markdown
+# <Topic>
+## Goal          outcome + the check that proves it (target number for performance)
+## Decisions     every settled decision as fact, one line each; cross-file contracts and data flow
+## Plan          ordered, exactly one line per changed file: path + exact change (names, signatures, fields, types) + check (every line has one); several changes in one file are sub-bullets of its line; UI lines name loading, empty, failure, success
+## Assumptions   unverified facts the plan relies on, each with the command or read that verifies it (omit if empty)
+## Verification  `- [ ]` commands or observable results, covering each input and failure mode the Plan handles
+```
 
-### Research (when needed)
+- Target state only: no exclusions, removals, history, alternatives, or what the code already shows. Wrong: "Removed the subtitle." Right: "The header contains a primary title."
+- No rationale, except a few words inside a line where an implementer would otherwise get it wrong.
+- Something that stays unchanged appears only if an implementer would otherwise break it, stated as a constraint: "`formatDate()` stays exported; `Report.tsx` uses it."
+- Self-contained after `/clear`: full paths, symbols, written-out commands; never "as discussed" or "option B".
 
-Research covers external dependencies only: whether a library exists, its API surface, its runtime behavior. Check the installed package source and types first, then the official docs. Choosing between libraries or services, or checking current versions, support dates, or prices, goes through `arc-kit:research` when it is installed: call the Skill tool with it.
-
-### Presenting the Design
-
-- Present the entire design in one message, organized with headings, and ask for confirmation once at the end, never per section
-- Cover: the goal and its success criterion, architecture, components, data flow, error handling, testing considerations
-- Go back and clarify if something doesn't land correctly
-
-### Implementation Plan
-
-- After the user confirms the design, present a concrete implementation plan:
-  - List every file the plan touches. Do not summarize multiple files into one line
-  - Each line: file path + the exact change (names, signatures, fields, types) + the check that proves it (test name, command, or observable state). Add a why only when an implementer would otherwise get the change wrong, in a few words inside the line
-  - Highlight assumptions that need validation
-- **Stop here. Do not proceed until the user explicitly approves the plan.**
-  Approval is an unambiguous yes to the plan, in whatever language the user writes it (`approved`, `proceed`, `go ahead`, `implement it`, `tiến hành`, `làm đi`). Judge it by intent, not by matching those words.
-  Praise for the design is not approval, and neither is a reply that stays ambiguous or ends in a question (`looks good`, `sounds good`, `ok`). When it is unclear, ask once whether the plan is approved.
-- **Approval ends this skill.** Write the design doc (see After the Design), reply with its path, and stop. Don't start implementing in the same turn, even when the approval is worded `implement it` or `làm đi`; implementation starts from the user's next message.
-- **Scope Creep Rule:** If the user adds a new constraint or feature at this approval stage, revise the design and plan in chat, show the delta, and ask for approval again. The design doc is written only after approval
-
-### Design Doc Wording
-
-The saved design doc holds only what gets done, stated as the target state. Everything the implementer won't do stays out: no exclusions, deferrals, removals, or history ("Removed X", "There is no X", "Not in this change: Y"), no rationale, alternatives considered, or background, and nothing the code already shows. Deltas, YAGNI flags, and trade-offs belong in chat, not in the doc.
-- *Incorrect:* "There is no header subtitle. Removed the subtitle text."
-- *Correct:* "The header contains a primary title."
-
-The doc is self-contained: a reader with only the doc and the repo can carry out every line without asking. Every file and symbol carries its path, every command is written out, and every decision settled in the conversation is restated as fact. Never point back at the conversation ("as discussed", "see above", "option B", "the approach we chose").
-
-## After the Design
-
-- Once the user approves the plan, write the design to `${CLAUDE_PROJECT_DIR}/docs/plans/YYYY-MM-DD-<topic>-design.md` (`docs/plans/` below means this directory; take the date from `date +%F`)
-  - **Topic slug must match `^[a-z0-9-]{1,60}$`**
-  - Derive the slug by lowercasing, replacing spaces/underscores with hyphens, and stripping invalid characters. Example: `Input: My Feature/Design v2 → Output: my-feature-design-v2`
-  - Truncate the slug to 60 characters after normalization. Fall back to `untitled` if empty
-  - Never interpolate the raw topic into a shell command; only pass the validated slug to the `Write` tool as part of the fixed `docs/plans/` path
-  - **If `docs/plans/` does not exist**, create it (`mkdir -p "${CLAUDE_PROJECT_DIR}/docs/plans"`) and note its creation in your reply. If the current working directory is not a writable project root (e.g., outside a repo, or user is in a path like `/tmp`), ask the user where to save the design instead of silently creating directories
-- The doc must stand alone after `/clear`, since the next session only has the doc (Design Doc Wording). Use these sections, in this order:
-
-  ```markdown
-  # <Topic>
-  ## Goal          one or two lines: the outcome and the check that proves it (a target number for performance work)
-  ## Decisions     every decision settled in the conversation, one line each, stated as fact; contracts between files and data flow go here
-  ## Plan          ordered, one line per file: path + exact change (names, signatures, fields, types) + the check that proves it; a UI file's line names its loading, empty, failure, and success states
-  ## Assumptions   only unverified facts the plan relies on, each with the command or read that verifies it
-  ## Verification  `- [ ]` items, each a command or an observable result of something the Plan does, including each input or failure mode the Plan handles
-  ```
-
-  Omit `Assumptions` when empty; the other four are always present. A line where a line does; no restating the request. See the doc at the end of `examples/happy-path.md`.
-- **Fresh-reader check.** After writing the doc and before replying with its path, spawn one subagent with the Agent tool, `model: sonnet`, and no conversation context (never `subagent_type: "fork"`): give it only the doc path and the repo root. Ask it to read the doc and the code it names, then return, for each Plan line, what it would change and how it would check it, in its own words; every question it would have to ask before starting; every file, symbol, or command in the doc it couldn't find; and every line that narrates, justifies, or describes something not being done. Compare its explanation with what was decided: a line it read differently is ambiguous, so rewrite it; a question the doc should answer gets its answer in the doc; a question only the user can settle goes in your reply; flagged lines follow Design Doc Wording. Run at most 2 rounds; stop when a round raises nothing new
-- In the reply with the doc path, suggest an optional audit: "Run `/arc-kit:plan-auditor docs/plans/<filename>` to stress-test before execution."
-
-## Key Principles
-
-- **YAGNI ruthlessly.** Before finalizing any design section, flag a feature for removal if ALL of the following are true:
-  1. The user has not mentioned it in the original prompt or any clarifying answer
-  2. It does not appear in the stated goals, constraints, or success criteria
-  3. It is not a direct consequence of an explicitly required feature (e.g., auth → session storage is a direct consequence)
-
-  When flagging, state the feature + the reason, and let the user reinstate it. Example: "Removed: admin dashboard. Not in stated goals. Reinstate?"
-
-## Additional Resources
-
-The examples run on fictional Hono/Bun projects (a rate limiter, and a webhook signature check). Their paths, symbols, and findings do not describe this repository - discover the real codebase fresh. What they pin down is the shape of the exchange: what gets resolved without asking, what gets asked, and when the design lands.
-
-- `examples/happy-path.md`: full workflow when user engages cooperatively
-- `examples/user-pivots.md`: handling contradictions and rollback mid-design
-- `examples/skip-design.md`: handling "just do it" requests without losing alignment
-- `examples/verify-callout.md`: recovering when a codebase claim turns out to be wrong
+`examples/happy-path.md` shows the full exchange and doc (fictional project; discover the real one fresh).
