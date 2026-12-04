@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Snapshot, backup, check, diff, review marks, and the run log for arc-kit:supervise, so the skill runs the same under bash, zsh, and macOS."""
+"""Snapshot, backup, check, diff, review marks, and the run log for arc-kit:supervise, so the skill runs the same under bash, zsh, and macOS. `dispatch`, `review`, and `verdict` combine the steps each event needs into one call."""
 import argparse
 import contextlib
 import difflib
@@ -110,7 +110,8 @@ def backup(args):
             if rel in paths:
                 continue
             source = os.path.join(root, rel)
-            if os.path.isfile(source):
+            # --new: the group's worker created this file (a generator's output), so its baseline is absence.
+            if os.path.isfile(source) and not getattr(args, "new", False):
                 os.makedirs(os.path.dirname(os.path.join(dest, rel)), exist_ok=True)
                 shutil.copy2(source, os.path.join(dest, rel))
             paths.append(rel)
@@ -216,17 +217,46 @@ def diff(args):
     return 0
 
 
+def append_log(run, words):
+    with locked(run), open(os.path.join(run, "log.txt"), "a") as f:
+        f.write(f"{time.strftime('%H:%M:%S')} {' '.join(words)}\n")
+
+
 def log(args):
-    path = os.path.join(args.run, "log.txt")
     if not args.entry:
         try:
-            with open(path) as f:
+            with open(os.path.join(args.run, "log.txt")) as f:
                 sys.stdout.write(f.read())
         except FileNotFoundError:
             pass
         return 0
-    with locked(args.run), open(path, "a") as f:
-        f.write(f"{time.strftime('%H:%M:%S')} {' '.join(args.entry)}\n")
+    append_log(args.run, args.entry)
+    return 0
+
+
+def dispatch(args):
+    code = backup(args)
+    if code == 0:
+        append_log(args.run, [args.group, args.tier, args.attempt, "dispatched"])
+    return code
+
+
+def review(args):
+    # One call for what every worker report needs: the worktree check, then the group's diff.
+    sys.stdout.write("== check\n")
+    sys.stdout.flush()
+    check(args)
+    sys.stdout.write(f"== diff {args.group}{' --since-review' if args.since_review else ''}\n")
+    sys.stdout.flush()
+    return diff(args)
+
+
+def verdict(args):
+    if args.verdict == "fix":
+        code = mark(args)
+        if code:
+            return code
+    append_log(args.run, [args.group, args.tier, args.attempt, args.verdict, *args.note])
     return 0
 
 
@@ -240,6 +270,7 @@ def main():
     p.add_argument("run")
     p.add_argument("group")
     p.add_argument("paths", nargs="+")
+    p.add_argument("--new", action="store_true", help="claim files the group's worker created: record them as absent from the backup")
     p.set_defaults(func=backup)
     p = sub.add_parser("check", help="compare the worktree with the snapshot, ignoring every owned file; exit 1 on findings")
     p.add_argument("run")
@@ -257,6 +288,26 @@ def main():
     p.add_argument("run")
     p.add_argument("entry", nargs="*")
     p.set_defaults(func=log)
+    p = sub.add_parser("dispatch", help="backup, then log the dispatch: one call per dispatch")
+    p.add_argument("run")
+    p.add_argument("group")
+    p.add_argument("tier")
+    p.add_argument("attempt")
+    p.add_argument("paths", nargs="+")
+    p.set_defaults(func=dispatch)
+    p = sub.add_parser("review", help="check, then the group's diff: one call per worker report")
+    p.add_argument("run")
+    p.add_argument("group")
+    p.add_argument("--since-review", action="store_true")
+    p.set_defaults(func=review)
+    p = sub.add_parser("verdict", help="log a verdict or stop; `fix` also marks the group for the fix-round diff")
+    p.add_argument("run")
+    p.add_argument("group")
+    p.add_argument("tier")
+    p.add_argument("attempt")
+    p.add_argument("verdict")
+    p.add_argument("note", nargs="*")
+    p.set_defaults(func=verdict)
     args = parser.parse_args()
     return args.func(args)
 

@@ -196,5 +196,33 @@ class SnapshotTest(unittest.TestCase):
         lines = self.run_script("log", run).stdout.splitlines()
         self.assertEqual([l.split(" ", 1)[1] for l in lines], ["A sonnet 1 dispatched", "A sonnet 1 accept"])
 
+    def test_backup_new_claims_a_generated_file_as_new(self):
+        run = self.take()
+        self.run_script("backup", run, "A", "src/a.ts")
+        write(os.path.join(self.repo, "gen/0004_x.sql"), "alter\n")
+        self.assertIn("stray gen/0004_x.sql", self.run_script("check", run).stdout)
+        self.assertEqual(self.run_script("backup", "--new", run, "A", "gen/0004_x.sql").returncode, 0)
+        self.assertEqual(self.run_script("check", run).stdout.strip(), "clean")
+        out = self.run_script("diff", run, "A").stdout
+        self.assertIn("--- /dev/null", out)
+        self.assertIn("+alter", out)
+
+    def test_dispatch_review_verdict_combine_the_steps(self):
+        run = self.take()
+        self.assertEqual(self.run_script("dispatch", run, "A", "sonnet", "1", "src/a.ts").returncode, 0)
+        write(os.path.join(self.repo, "src/a.ts"), "base\nuser edit\nworker\n")
+        write(os.path.join(self.repo, "src/b.ts"), "stray\n")
+        out = self.run_script("review", run, "A").stdout
+        self.assertIn("stray src/b.ts", out)
+        self.assertIn("+worker", out)
+        self.assertNotIn("+user edit", out)
+        self.assertEqual(self.run_script("verdict", run, "A", "sonnet", "1", "fix", "2", "findings").returncode, 0)
+        write(os.path.join(self.repo, "src/a.ts"), "base\nuser edit\nworker\nfix\n")
+        out = self.run_script("review", run, "A", "--since-review").stdout
+        self.assertIn("+fix", out)
+        self.assertNotIn("+worker", out)
+        lines = self.run_script("log", run).stdout.splitlines()
+        self.assertEqual([l.split(" ", 1)[1] for l in lines], ["A sonnet 1 dispatched", "A sonnet 1 fix 2 findings"])
+
 if __name__ == "__main__":
     unittest.main()

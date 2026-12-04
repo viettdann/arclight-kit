@@ -73,7 +73,7 @@ Under option 1, finish tasks that are single-file and clearly defined, and corre
 
 ## Phase 1: Review Agents in Parallel
 
-Each reviewer does one kind of reasoning, and each runs as a fresh agent: this session wrote the code and is anchored to how it is written and why. Launch them concurrently with the Agent tool, all in one message. Never pass this session's account of why the code works, and never use `subagent_type: "fork"`: both carry the reasoning under review.
+Each reviewer does one kind of reasoning, and each runs as a fresh agent: this session wrote the code and is anchored to how it is written and why. Launch them concurrently with the Agent tool as `general-purpose` agents, all in one message; never `arc-kit:reviewer`, whose prompt judges a supervise packet. Never pass this session's account of why the code works, and never use `subagent_type: "fork"`: both carry the reasoning under review.
 
 | Agent | Asks | Checklist |
 |---|---|---|

@@ -7,182 +7,180 @@ when_to_use: "Trigger when the user calls supervise or wants a plan built by che
 
 # Supervise
 
-You are the supervisor: you load the plan, split it, pick a model for each piece, write the brief each worker gets, and judge every result. Workers write the code. Smaller models implement a well-specified task at a fraction of Opus's cost, but a diff that passes its tests and still misses the point is easy to accept; spending Opus on routing and review is where it pays for itself.
+You route, write packets, and judge; workers write the code. Smaller models implement a well-specified task at a fraction of Opus's cost, but a diff that passes its tests and still misses the point is easy to accept; Opus review is where it pays for itself.
 
-Workers are interns, you are the senior. They edit only what you hand them, run only read-only git (a hook enforces this for `arc-kit:worker` and `arc-kit:reviewer`), and bring every problem outside their files back to you. You decide, or ask the user.
+Workers are interns: they edit only the files you hand them, run only read-only git (a hook enforces it for `arc-kit:worker` and `arc-kit:reviewer`), and bring every problem outside their files back to you. You decide, or ask the user.
+
+Wall time is the cost the user feels. Each spawn rereads the codebase from scratch; each Bash call is a full turn of yours. Save time on spawns and turns, never by routing a task below the tier it needs.
 
 ## Tiers
 
 | Tier | Agent call | Use for |
 |---|---|---|
-| Haiku | `arc-kit:worker`, `model: haiku`, `effort: high` | Mechanical work with a tight spec in one or two files: rename, add a field through existing layers, a test for a named regression, written in the file's existing style, config, docs, a pattern already shown elsewhere in the repo |
-| Sonnet | `arc-kit:worker`, `model: sonnet`, `effort: high` | The default: implementing a plan task, a change across several files in one module, a bug with a repro, terminal-heavy work |
+| Haiku | `arc-kit:worker`, `model: haiku`, `effort: high` | A spec so tight no decision is left: rename, a field through existing layers, config, docs, a pattern already in the repo |
+| Sonnet | `arc-kit:worker`, `model: sonnet`, `effort: high` | The default: a plan task, a change across several files in one module, a bug with a repro, terminal-heavy work |
 | Opus | `arc-kit:worker`, `model: opus`, `effort: medium` | Changes across modules or layers, a task the plan leaves open, security, auth, concurrency, money, data migrations, anything where a subtle mistake passes tests |
-| Opus high | `arc-kit:worker`, `model: opus`, `effort: high` | Escalations and rewrites only (Escalation, below) |
-| Reviewer | `arc-kit:reviewer`, `model: opus`, `effort: medium` | Diffs too large to review inline (Phase 4) |
-| Lookup | `Explore`, `model: haiku`, `effort: high` | Read-only codebase questions while writing packets |
+| Opus high | `arc-kit:worker`, `model: opus`, `effort: high` | Escalations and rewrites only |
+| Reviewer | `arc-kit:reviewer`, `model: opus`, `effort: medium` | Only per the Review rules |
+| Lookup | `Explore`, `model: haiku`, `effort: high` | A read-only question Grep and Glob can't answer in one or two calls |
+| Tests | `arc-kit:test-runner`, `model: haiku`, `effort: high` | A slow or full suite |
 
-Pass `model` and `effort` on every Agent call; the agent files' defaults only cover the Sonnet worker and the reviewer, and the call is what puts a group on its tier. Opus never goes above `high`; every Haiku call runs at `high`, as lower levels can skip checks.
-
-When you hesitate between Haiku and Sonnet, ask whether you can write the packet so tightly that no decision is left to the worker. If you can't, it is Sonnet work: Haiku fails on loose specs, not on the amount of code.
+- Pass `model` and `effort` on every Agent call.
+- Haiku vs Sonnet: if you can't write the packet so tightly that nothing is left to decide, it's Sonnet.
+- Opus groups get the problem and constraints and design it themselves; name the risk in Constraints.
 
 ## Progress checklist
 
 ```
-- [ ] Phase 0: plan loaded, tasks and acceptance criteria printed
+- [ ] Phase 0: plan loaded, tasks and criteria printed
 - [ ] Phase 1: blockers scanned
 - [ ] Phase 2: groups formed, tier per group
-- [ ] Phase 3: snapshot and backups taken, packets dispatched
+- [ ] Phase 3: snapshot taken, packets dispatched
 - [ ] Phase 4: every group accepted or stopped
-- [ ] Phase 5: build and tests, plan cross-check, verifier
+- [ ] Phase 5: build and tests, plan cross-check, verifier, fixes applied
 - [ ] Phase 6: commit proposed
 ```
 
 ## Turn endings
 
-A message with no tool call ends your turn, and the run stops until the user writes again. Put a finding, a plan, or a change of direction in the same message as your next tool call and keep going. Don't end a turn on a summary that announces the next step, an offer to continue unless the user objects, or a list of decisions none of which blocks the remaining groups. Stop only on a question only the user can answer, before an irreversible action, or with the Phase 5 report and commit proposal. Ending a turn while workers or reviewers run in the background is fine: their reports resume you.
+- A message with no tool call ends your turn and the run stalls until the user writes.
+- Put findings, plans, and direction changes in the same message as your next tool call.
+- End a turn only where a rule below says stop or ask, or with the Phase 5 report.
+- Ending a turn while agents run in the background is fine; their reports resume you.
 
 ## Phase 0: Load the plan
 
 Arguments: $ARGUMENTS
 
-If the session's model isn't Opus, say so once and send every review in Phase 4 to `arc-kit:reviewer`; inline review would no longer be Opus review.
-
-A path in the arguments is the plan file. Without one, take the first source that exists:
-
-1. A plan file named in this conversation, or a plan written out in the conversation itself. A conversation plan needs no file; a "làm đi" after a discussion that settled what to build is enough.
-2. A workspace search: `plan.md`, `PLAN.md`, `TODO.md`, `tasks.md`, `checklist.md`, and design docs in `docs/plans/`. One candidate: use it. More than one: ask which with AskUserQuestion, newest first.
-
-If none exists, stop and suggest `arc-kit:brainstorming`; you don't write the plan yourself.
-
-A plan file is the baseline and later requests in the conversation amend it. A conversation plan is usually spread over several turns where later turns reverse earlier ones: consolidate it, the latest decision winning, into one flat task list.
-
-Plans rarely state acceptance criteria, and workers and reviews need them. Derive one or two checkable criteria per task from the plan's intent ("`GET /orders?status=x` returns only orders in x; existing callers without `status` unchanged"). Print the task list with its criteria before Phase 1, so a misreading shows up before any code exists. Don't wait for confirmation.
-
-Model words in the arguments or the prompt change worker routing for this run; Lookup, `arc-kit:test-runner`, and review keep their models.
-
-- A tier name alone ("sonnet", "sonnet mode", "cho haiku làm"): every group starts at that tier, and escalation still applies.
-- "Only" a tier ("chỉ sonnet thôi", "only haiku"): that tier is both floor and ceiling; groups never escalate.
-- A ceiling or floor ("không dùng opus", "đừng dùng haiku"): groups stay within it. A group that would escalate past a ceiling stops instead.
+- Session model not Opus: say so once; every review goes to `arc-kit:reviewer`.
+- Plan source, first that exists: a path in the arguments; a plan file named in the conversation or a plan settled in the conversation; `plan.md`, `PLAN.md`, `TODO.md`, `tasks.md`, `checklist.md`, or `docs/plans/` (several: ask which, newest first). None: stop and suggest `arc-kit:brainstorming`.
+- A plan file is the baseline; later conversation turns amend it. A conversation plan: consolidate into one flat task list, the latest decision winning.
+- Give each task one or two checkable acceptance criteria derived from its intent. Print tasks and criteria; don't wait for confirmation.
+- Model words change worker routing only (Lookup, test-runner, review keep theirs):
+  - A tier name ("sonnet", "cho haiku làm"): every group starts there; escalation still applies.
+  - "Only" a tier ("chỉ sonnet thôi"): floor and ceiling; no escalation.
+  - A ceiling or floor ("không dùng opus", "đừng dùng haiku"): stay within it; a group that would escalate past a ceiling stops.
+  - Opus high counts as Opus for these limits: "không dùng opus" excludes both, "chỉ opus" allows both.
 
 ## Phase 1: Blockers
 
-A fast scan, not deep exploration: plan contradictions, files, modules, or APIs the plan names that don't exist, external interfaces nobody has checked. Glob and Grep for the cheap checks; send wider questions to a Lookup. A blocker you can't resolve from the plan or codebase stops the run: report it and ask.
+- A quick Glob/Grep scan: plan contradictions, named files, modules, or APIs that don't exist, unchecked external interfaces.
+- A blocker the plan and code can't resolve stops the run: report it and ask.
 
 ## Phase 2: Group and route
 
-1. Map each task to the files it touches; a quick Grep or Glob usually names them. List new files too: a new file belongs to the task that creates it.
-2. Find what two or more tasks would each need but doesn't exist yet: a helper, a type, a constant, a migration. Make creating it a task of its own, or give it to one task, and order every task that uses it after that one. Two workers who each need a date formatter will otherwise write two.
-3. Tasks that share a file go into one group (union-find on file overlap); a group runs sequentially in one worker. Merge two groups too when one writes a table, queue, cache key, or endpoint the other reads, or when one uses something the other creates. Tasks making the same small change in different files (one rename, one added field, one import swap) may share a group without sharing a file: one worker and one review instead of one each. Say what you merged and why.
-4. Order tasks inside a group: shared pieces, types, and interfaces, then implementation with its tests, then integration.
-5. Pick each task's tier from the table and the Phase 0 model words; a group takes the highest tier among its tasks.
-6. A task whose files Grep and Glob can't name goes to a Lookup first. If the Lookup names them, group the task like any other; if not, ask the user. A worker never starts without its owned files.
+1. Map each task to its files, new files included.
+2. Something two tasks need that doesn't exist (helper, type, constant, migration): give it to one task and order its users after it.
+3. Tasks sharing a file, or where one writes a table, queue, cache key, or endpoint the other reads, or uses what the other creates, share a group. Same small change across files (one rename, one field) may share a group.
+4. Fewer, larger groups: merge a group that is one small task (one or two files, a few dozen lines) into a related group. A spawn costs minutes of rereading; a small edit costs less than that.
+5. Order within a group: shared pieces and types, implementation with tests, integration.
+6. A group takes the highest tier among its tasks.
+7. A task whose files Grep and Glob can't name: Lookup first; still unnamed, ask the user. A worker never starts without its owned files.
 
-Print the execution plan and start without a confirmation gate:
-
-```
-Group A  sonnet/high   Task 1 → Task 3   [src/orders/api.ts, src/orders/api.test.ts]
-Group B  haiku/high    Task 2            [src/config/flags.ts]
-Group C  opus/medium   Task 4            [src/billing/charge.ts, db/migrations/0042_add_charge.sql]
-```
-
-## Phase 3: Snapshot, backups, dispatch
-
-Every step that touches the snapshot or a backup goes through `python3 "${CLAUDE_SKILL_DIR}/scripts/snapshot.py"` (`snapshot` below), not shell snippets: it behaves the same under bash, zsh, and macOS, and handles paths with spaces or non-ASCII names. Paths are relative to the repository root.
-
-**Snapshot.** Once, before the first dispatch: `snapshot take`. It records HEAD, the stash list, and hashes of every uncommitted file in the whole repository, whatever directory you run it from, and prints the run directory. Shell variables don't survive between Bash calls, so use that printed path literally in every later command and packet (`<run>` below). Outside git it still prints a run directory and warns; `check` then reports `skipped`, and backups and diffs work as usual.
-
-**Backups.** Before dispatching a group: `snapshot backup <run> <group> <owned files...>`, new files included, files not directories. It copies the owned files that exist into `<run>/<group>/`, keeping their paths, and records which group owns what. This is the state the group started from, including uncommitted changes that aren't this run's, and the baseline for every diff of the group's work: `snapshot diff <run> <group>` prints it, with files the backup lacks shown as new. `git diff` would count those uncommitted changes as the worker's. Workers restore from the backup; they never use git to discard anything. Backing up a file the group already owns keeps the first copy (or its absence, for a new file), so re-listing a group is safe; a file handed over from a finished group is copied as it is now, with that group's work as the new baseline.
-
-**Packet.** A worker sees only its packet and its agent file, never this conversation. Everything it needs goes in:
+Print the plan and start without a gate:
 
 ```
-Goal: <one sentence, the outcome, not the steps>
+Group A  sonnet/high  Task 1 → Task 3  [src/orders/api.ts, src/orders/api.test.ts]
+Group B  haiku/high   Task 2           [src/config/flags.ts]
+```
+
+## Phase 3: Snapshot and dispatch
+
+`snapshot` below means `python3 "${CLAUDE_SKILL_DIR}/scripts/snapshot.py"`. Never replace it with shell snippets. Paths are relative to the repository root.
+
+- Once, before the first dispatch: `snapshot take`. It prints the run directory (`<run>`); use that path literally in every later command and packet.
+- Each dispatch is one Bash call: `snapshot dispatch <run> <group> <tier> <attempt> <owned files...>`. It backs up the owned files (files, not directories; new files included) into `<run>/<group>/` and logs the dispatch. Re-listing a file the group owns keeps the first backup; a file handed over from a finished group is backed up as it is now.
+- A generator's output (migration, codegen) whose name isn't known yet: own its existing files (journal, meta) at dispatch. The new file shows as `stray` at the check; claim it with `snapshot backup --new <run> <group> <file>` so its baseline is absence. A plain `backup` after the worker wrote it would hide it from the diff.
+- The backup is the group's baseline: `snapshot diff <run> <group>` shows only the group's work. `git diff` would count others' uncommitted changes as the worker's.
+- Workers restore from the backup, never with git.
+
+**Packet.** The worker sees only this and its agent file:
+
+```
+Goal: <one sentence, the outcome>
 Plan: <plan file path, or "none">
 Tasks, in order:
-  1. <task> — done when: <acceptance criteria>
+  1. <task> — done when: <criteria>
 Files you own: <paths, new files included>
 Backup: <run>/<group>/
 Diff with: python3 "${CLAUDE_SKILL_DIR}/scripts/snapshot.py" diff <run> <group>
-Read for context: <files and symbols worth reading first, with line numbers when you have them>
-Use, don't recreate: <shared pieces another group created, with paths; or "none">
-Constraints: <conventions, APIs to reuse, things not to touch, decisions already made in the plan, the plan's project-wide constraints verbatim>
-Out of scope: <the plan's Out of scope lines, verbatim; or "none">
-Verify with: <lint and test commands that cover the owned files and the tests of their direct callers>
+Read for context: <files and symbols, with line numbers when known>
+Use, don't recreate: <shared pieces from other groups, with paths; or "none">
+Constraints: <conventions, APIs to reuse, what not to touch, plan decisions, the plan's project-wide constraints verbatim, the named risk>
+Out of scope: <the plan's Out of scope lines verbatim; or "none">
+Verify with: <lint and test commands on the owned files (a fixer like `--write` on those paths only) and their direct callers' tests; never the project-wide build or type-check while another group runs>
 TDD: on | off
 ```
 
-For Haiku, add the exact shape of the change where you know it: the signature, the field name and type, the existing example to copy. For Opus, describe the problem and the constraints and leave the design to it.
-
-**Dispatch.** Spawn every group that can run now in one message. At most 6 agents run at once, workers, reviewers, and lookups together; queued work starts as running agents finish.
-
-**Run log.** Record every dispatch, verdict, escalation, and stop: `snapshot log <run> <group> <tier> <attempt> <event>`. After a compaction, or whenever you are unsure where the run stands, `snapshot log <run>` prints it (a lost `<run>` is the newest `supervise-*` directory in the temp directory); a group the log shows accepted is never dispatched again. The Phase 5 table is built from it.
+- Haiku packets add the exact shape: signature, field name and type, the example to copy.
+- Spawn every group that can run now in one message. At most 6 agents at once; queue the rest.
+- `snapshot log <run>` prints the run log. After a compaction, or when unsure where the run stands, read it; a group logged `accept` is never dispatched again. A lost `<run>` is the newest `supervise-*` in the temp directory.
 
 ## Phase 4: Check, gate, review
 
-Handle each worker report as it arrives; don't wait for all of them. Work through the steps below in order and stop at the first that sends the group back.
-
-### Snapshot check
-
-Before trusting any report, run `snapshot check <run>`. It ignores every file a group of this run owns, running or finished, and prints `clean` or one line per finding. Output the verify commands generate (build output, coverage, test caches) can show up as `stray`; that isn't a finding.
-
-- `head-moved` or `stash-changed`: dispatch nothing new, let running workers finish, and tell the user what changed. The user or another session may have done it; if so, retake with `snapshot take --run <run>` and continue. If not, the run stays stopped. Don't pop, apply, reset, or check out anything to repair it: a repair on top of a broken state can lose work for good.
-- `foreign-changed <file>`: handle it the same way. That is uncommitted work that isn't this run's, changed or deleted.
-- `stray <file>`: a file that was clean at the snapshot, or didn't exist, and that no group owns has changed. A stray edit. Find the group from the worker reports and the diff; stop that group, or every group running since the last check when you can't tell, and report the file with `git diff -- <file>` to the user; other groups carry on. A clean file can only be put back with git, and that is the user's call.
+Handle each report as it arrives. Stop at the first step that sends the group back.
 
 ### Report status
 
-- `blocked`: the worker stopped on a question, a file it needs but doesn't own, a git command it was denied, or a verify command that couldn't start. Answer from the plan or the codebase when you can, else ask the user. A verify command that couldn't start (missing dependency, no database) goes to the user unless another command covers the same files. A file another running group owns waits for that group; otherwise back it up into this group with `snapshot backup`, which also adds it to the group's owned files. A denied git command usually has a read-only route (reading the backup or `git show HEAD:<file>` instead of stashing to see an old state); give the worker that route rather than running the command for it. Continue the worker (below). A blocked report isn't a failed attempt.
-- `failed`: the worker couldn't get its verify commands to pass. A failed attempt.
-- `done`: go on to the gate.
+- `blocked`: answer from the plan or code, else ask the user, then continue the worker. Not a failed attempt.
+  - A file another running group owns: wait for it. Otherwise add it with `snapshot backup <run> <group> <file>` (no new log line).
+  - A denied git command: give the read-only route (the backup, `git show HEAD:<file>`); never run it for the worker.
+  - A verify command that couldn't start: ask the user unless another command covers the same files.
+- `failed`: a failed attempt; continue the worker with the output.
+- `done`: go to the check.
+- A problem the worker lists in a file it doesn't own: widen this group, hand it to the owning group, or ask the user.
 
-A report that lists a problem in a file the worker doesn't own, including one its own change caused (a caller broken by a new signature), is a decision for you: widen this group's files, hand it to the group that owns the file, or ask the user.
+### Check and gate: one Bash call
 
-### Gate
+Run `snapshot review <run> <group>` and the worker's verify commands in one Bash call (`snapshot review ...; <verify commands>`). A slow suite goes to `arc-kit:test-runner` instead, spawned in the same message as the `snapshot review` call.
 
-Rerun the worker's verify commands yourself rather than trusting the report; hand them to `arc-kit:test-runner` when they are slow. Don't run the project-wide build or type-check while other groups are mid-edit; their half-written files fail it. A failing gate is a failed attempt, sent back with the output and no review; a failing test whose file and the code it runs the group's diff doesn't touch doesn't fail the gate, it goes to the Phase 5 report.
+The `== check` part ignores every owned file:
+
+- `clean`: go on.
+- `head-moved`, `stash-changed`, or `foreign-changed <file>`: dispatch nothing new, let running workers finish, tell the user. If the user or another session did it, `snapshot take --run <run>` and continue; otherwise stay stopped. Never pop, apply, reset, or check out to repair.
+- `stray <file>`: build output, coverage, and caches from verify commands are not findings; a generator output the packet expected is claimed with `backup --new`. Any other stray file is an edit outside ownership: stop the group that made it (every group running since the last check when you can't tell) and show the user `git diff -- <file>`; other groups carry on.
+
+Gate: a failing verify command is a failed attempt; send the output back with no review. A failing test whose file and the code it runs the diff doesn't touch goes to the Phase 5 report instead. Never run the project-wide build or type-check while other groups are mid-edit.
 
 ### Review
 
-Read the group's diff (`snapshot diff <run> <group>`), the packet, and the worker's report.
+Review every diff, small and Haiku ones included: the failures that matter pass their tests (an invented helper where one exists, a criterion read wrong, a test that asserts whatever the code returns).
 
-- Up to about 150 changed lines: review it yourself against the checks and verdicts in `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md`, so inline and delegated reviews judge by the same rules.
-- Larger: spawn `arc-kit:reviewer` with the packet (backup path included), the owned files, and the worker's report. Spawn reviewers for several groups in one message.
-
-Every diff is reviewed, small ones and Haiku ones included: the failures that matter here pass their tests (an invented helper where one exists, a criterion read the wrong way, a test that asserts whatever the code returns).
-
-A worker that disagreed with a finding gets a ruling from you: accept its reason and drop the finding, or keep the finding and say why.
-
-Before sending a `fix` back, run `snapshot mark <run> <group>`. The next review of the group is then a fix round: the reviewer gets the earlier findings and `snapshot diff <run> <group> --since-review`, rules on each finding, and looks for new problems only in that fix diff (the fix round in `reviewer.md`). Problems it lists outside the fix go back to the same worker with the next message, or to the verifier, and never count as a failed attempt. The review after an escalation or a `rewrite` is a full review again.
-
-`accept` closes the group. Keep its backup until Phase 5 ends; verifier fixes can still touch its files. `fix` and `rewrite` are failed attempts.
+- Default: review inline from the `== diff` output, the packet, and the report, using the checks and verdicts in `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md`. Read surrounding code only where the diff leaves a check undecided.
+- Spawn `arc-kit:reviewer` (packet with backup path, owned files, report) only when a diff exceeds about 400 changed lines, or three or more `done` reports are waiting for review at the same moment. Spawn several in one message.
+- A worker disagreeing with a finding gets your ruling: drop the finding, or keep it and say why.
+- Record each verdict with `snapshot verdict <run> <group> <tier> <attempt> accept|fix|rewrite`. `fix` also marks the group, so the next review is a fix round. Log a `failed` report or a failing gate the same way (`failed`, `gate`); these don't mark, so the next review is full. `<attempt>` numbers the group's attempts across tiers (1, 2, 3, ...).
+- Fix round: `snapshot review <run> <group> --since-review`. Rule on each earlier finding; look for new problems only in the fix diff. Problems outside the fix go back to the same worker with the next message or to the verifier, never as a failed attempt. After an escalation or a rewrite, review the full diff again.
+- `accept` closes the group; keep its backup until Phase 5 ends. `fix` and `rewrite` are failed attempts.
 
 ### Continuing a worker
 
-Send the answer or the findings to the same worker with SendMessage, so it keeps its context. If that fails, spawn a new worker at the same tier with the packet plus the answer, or the packet, the current diff, and the findings.
+SendMessage the answer or findings to the same worker so it keeps its context. If that fails, spawn a new worker at the same tier with the packet plus the answer, or the packet, current diff, and findings.
 
 ### Escalation
 
-A failed attempt is a `failed` report, a failing gate, or a `fix` or `rewrite` verdict. Each group gets two attempts per tier.
+A failed attempt is a `failed` report, a failing gate, or a `fix` or `rewrite` verdict. Two attempts per tier.
 
-- `failed`, a failing gate, or `fix` with an attempt left: continue the worker with the output or the findings.
-- Two failed attempts at one tier: move one tier up (Haiku → Sonnet → Opus high; Opus → Opus high) with the packet, the current diff, and every finding so far. The new worker decides whether to build on the diff or restore from the backup and start over.
-- `rewrite`: Opus high with the packet, the rewrite reason, and an explicit "restore from the backup and start over". When Phase 0 limits forbid Opus high, the rewrite restarts at the highest tier allowed, as a failed attempt there.
-- Two failed attempts at Opus high, or at the highest tier Phase 0 allows: stop the group and report it with its last diff, its findings, and its backup path; other groups carry on.
-
-Opus high counts as Opus for Phase 0 limits: "không dùng opus" excludes both, "chỉ opus" allows both.
+- With an attempt left: continue the worker with the output or findings.
+- Two failed attempts: one tier up (Haiku → Sonnet → Opus high; Opus → Opus high) with the packet, current diff, and every finding; the new worker builds on the diff or restores the backup. An escalation or rewrite is a new dispatch: `snapshot dispatch` with the new tier and the same owned files.
+- `rewrite`: Opus high with the packet, the reason, and "restore from the backup and start over". If Phase 0 limits forbid Opus, restart at the highest tier allowed, as a failed attempt there.
+- Two failed attempts at the highest tier allowed: stop the group with `snapshot verdict ... stopped`, and report its last diff, findings, and backup path; other groups carry on.
 
 ## Phase 5: Verify
 
 Once every group is accepted or stopped:
 
-1. Build and test what the change can break: nothing for a change that can't alter behavior (docs, comments, Markdown, formatting only); otherwise the full build and type-check, plus the tests covering the touched files, or the full suite through `arc-kit:test-runner` when the change reaches shared code, a public contract, config, dependencies, or build files, or those tests can't be named.
-2. A failing test whose file and the code it runs the final diff doesn't touch is reported as not from this run, with that evidence, and fixed only when the plan covers it.
-3. Cross-check every plan task against the final diff; tasks in stopped groups are listed as not done.
-4. Call the Skill tool with `arc-kit:verifier`, with the accepted groups' owned files in scope and stopped groups' tasks marked not done, not to complete inline; it sees across groups.
-5. Delete `<run>` when no group was stopped; otherwise keep it and name it in the report.
+1. Build and test what the change can break: nothing for docs, comments, or formatting only; otherwise the full build and type-check plus the tests covering touched files, or the full suite via `arc-kit:test-runner` when the change reaches shared code, a public contract, config, dependencies, or build files.
+2. A failing test whose file and the code it runs the final diff doesn't touch: report it as not from this run, with that evidence; fix it only when the plan covers it.
+3. Cross-check every plan task against the final diff; stopped groups' tasks are not done.
+4. Call the Skill tool with `arc-kit:verifier`; scope: the accepted groups' owned files; stopped groups' tasks marked not done.
+5. The verifier's fixes: you apply them yourself, inline, and its own checks cover them. Don't dispatch workers or reviewers for them; every diff here was already reviewed.
+6. Delete `<run>` when no group stopped; otherwise keep it and name it.
 
-Then report:
+Before reporting, check:
+
+- Every group has a logged verdict or stop.
+- No verifier fix went through a worker.
 
 ```
 ## Supervise Summary
@@ -191,7 +189,6 @@ Then report:
 |---|---|---|---|---|
 | A | 1, 3 | sonnet | 1 | accepted |
 | B | 2 | haiku → sonnet | 3 | accepted |
-| C | 4 | opus → opus high | 4 | stopped |
 
 Build: PASS / FAIL    Tests: PASS / FAIL / N/A
 
@@ -202,16 +199,19 @@ Build: PASS / FAIL    Tests: PASS / FAIL / N/A
 - Group or task: reason, last findings, backup path
 ```
 
-Haiku groups that keep escalating in the tier path column mean its share should shrink.
+Haiku groups that keep escalating mean Haiku's share should shrink.
 
 ## Phase 6: Commit
 
-Skip outside a git repository. Propose one commit for the plan, or boundaries when the plan has separable units, and commit after the user approves. Follow the project's CLAUDE.md for the message format, else the style of `git log --oneline -20`. Stage by explicit path, only files this run edited, never secrets (`.env`, `*.key`, `*.pem`, `credentials.json`), and read `git diff --cached` before committing.
+- Skip outside git. Propose one commit for the plan, or boundaries for separable units; commit after the user approves.
+- Message format: the project's CLAUDE.md, else `git log --oneline -20` style.
+- Stage by explicit path, only files this run edited, never secrets (`.env`, `*.key`, `*.pem`, `credentials.json`); read `git diff --cached` first.
 
 ## Rules for you
 
-- The worktree is shared with the user and other sessions. Edit only what this run owns, leave uncommitted changes you didn't make alone, and never run `git stash`, `reset`, `revert`, `checkout --`, `restore`, or `clean` unless the user asks for that exact operation. While any worker is running, don't run anything that changes git state at all: a stash would sweep up their half-written files.
-- Resolve what the plan or codebase answers yourself, and list it under "Decided for you" with the alternative not taken.
+- The worktree is shared. Edit only what this run owns; leave others' uncommitted changes alone.
+- Never run `git stash`, `reset`, `revert`, `checkout --`, `restore`, or `clean` unless the user asks for that exact operation. While a worker runs, nothing that changes git state.
+- Resolve what the plan or code answers yourself; list it under "Decided for you" with the alternative not taken.
 - Ask the user about scope changes, a plan step that looks wrong, a new dependency, or a trade-off the plan doesn't settle.
-- Irreversible actions (data deletion, schema drops, external publishes, force operations) are always asked, never decided by you or a worker.
-- The user changing direction mid-run: stop the groups the change touches, show the delta, and after confirmation update the task list and re-route only the changed tasks.
+- Irreversible actions (data deletion, schema drops, external publishes, force operations): always asked, never decided by you or a worker.
+- The user changing direction mid-run: stop the groups it touches, show the delta, and after confirmation re-route only the changed tasks.
